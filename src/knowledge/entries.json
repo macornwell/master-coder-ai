@@ -1,0 +1,163 @@
+[
+  {
+    "id": "humility-debugging-is-discovery",
+    "name": "Humility: Debugging Is Discovery",
+    "description": "Do not assume. Prove. Debugging is discovering reality, not defending your first guess.",
+    "content": "## DO\n\n```typescript\n// Especially when we are dealing with external APIs and code/systems we don't control, we should not pretend or assume we know what it is going to do.\n// You are not sure. Act like it.\n\nexport const fixBug = async (deps: { client: { fetchThing: () => Promise<unknown> } }) => {\n  const thing = await deps.client.fetchThing()\n\n  // Log the full object\n  console.log(\"CATCHY NAME HERE\", JSON.stringify(thing, null, 2))\n\n  return thing\n}\n```\n\n## DO NOT\n\n```typescript\n// This is arrogant bullshit: you are guessing and calling it \"fixed\"\n\nexport const fixBug = async (deps: { client: { fetchThing: () => Promise<any> } }) => {\n  const thing = await deps.client.fetchThing()\n\n  // This is guessing without knowing.\n  return {\n    id: thing.id || thing.the_id || thing.theId,\n    ok: thing.ok || thing.OK || thing.Ok\n  }\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "dev-debugging-log-the-whole-object",
+    "name": "Dev Debugging: Log The Whole Object",
+    "description": "In development debugging, log the full object (stringified). Stop wasting time logging random properties.",
+    "content": "## DO\n\n```typescript\nexport const callExternalApi = async (deps: { client: { request: (args: { path: string }) => Promise<unknown> } }) => {\n  const response = await deps.client.request({ path: '/v1/things' })\n\n  // Log the entire object. Every time. First.\n  console.log('CLIENT RESPONSE:', JSON.stringify(response, null, 2))\n\n  return response\n}\n```\n\n## DO NOT\n\n```typescript\nexport const callExternalApi = async (deps: { client: { request: (args: { path: string }) => Promise<any> } }) => {\n  const response = await deps.client.request({ path: '/v1/things' })\n\n  // BAD: Logging individual properties, wastes time on finding out what actual things are.\n  console.log('response.data:', response.data)\n  console.log('response.data.items.length:', response.data.items.length)\n  console.log('response.data.items[0].id:', response.data.items[0].id)\n\n  return response\n}\n```\n\n## RULE\n\n```typescript\n// Once you learn the shape, remove the console logs.\n// Leave production logging to the existing system logger.\n```",
+    "tags": []
+  },
+  {
+    "id": "debug-smallest-executable-slice",
+    "name": "Debugging: Run The Smallest Executable Slice",
+    "description": "Do not debug a whole system chain. Call the smallest boundary function and print the shape.",
+    "content": "## DO\n\n```typescript\n// Smallest executable slice: one boundary call + one full log\n\nexport const probeServiceShape = async (deps: {\n  client: { getUser: (args: { userId: string }) => Promise<unknown> }\n}) => {\n  const response = await deps.client.getUser({ userId: 'user-123' })\n  console.log('getUser response (full):', JSON.stringify(response, null, 2))\n  return response\n}\n```\n\n## DO NOT\n\n```typescript\n// This is dumb: you are running the entire app just to see a shape\n\nexport const runEverythingToDebugOneThing = async (deps: any) => {\n  const system = await deps.loadEverything()\n  const response = await system.features.users.getUserFlow({ userId: 'user-123' })\n\n  // still not logging the full response...\n  console.log('ok')\n\n  return response\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "const-only-no-var-no-let",
+    "name": "Const Only: No var, No let",
+    "description": "Default to const everywhere. If you think you need let, refactor until you don’t.",
+    "content": "## DO\n\n```typescript\nexport const sum = (numbers: readonly number[]) => {\n  return numbers.reduce((acc, n) => acc + n, 0)\n}\n```\n\n## DO NOT\n\n```typescript\n// var is garbage\n// let is usually a sign you are writing imperative spaghetti\n\nexport const sum = (numbers: number[]) => {\n  let total = 0\n  for (let i = 0; i < numbers.length; i++) {\n    total = total + numbers[i]\n  }\n  return total\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "no-semicolons-ever",
+    "name": "Style: No Semicolons",
+    "description": "Never use semicolons. Keep style consistent so diffs are signal, not noise.",
+    "content": "## DO\n\n```typescript\nexport const add = (a: number, b: number) => {\n  return a + b\n}\n```\n\n## DO NOT\n\n```typescript\nexport const add = (a: number, b: number) => {\n  return a + b;\n};\n```",
+    "tags": []
+  },
+  {
+    "id": "immutability-by-default",
+    "name": "Immutability By Default (Types + Data)",
+    "description": "Prefer immutable data. Types should be Readonly, arrays should be ReadonlyArray.",
+    "content": "## DO\n\n```typescript\nexport type User = Readonly<{\n  id: string\n  roles: ReadonlyArray<string>\n}>\n\nexport const withRole = (user: User, role: string): User => {\n  return {\n    ...user,\n    roles: user.roles.concat([role]),\n  }\n}\n```\n\n## DO NOT\n\n```typescript\nexport interface User {\n  id: string\n  roles: string[]\n}\n\nexport const withRole = (user: User, role: string) => {\n  // mutation is a bug factory\n  user.roles.push(role)\n  return user\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "functional-collections-map-filter-reduce",
+    "name": "Functional Collections: map/filter/reduce (No Loops)",
+    "description": "Do not write loops for business logic. Use map/filter/reduce so behavior is explicit and predictable.",
+    "content": "## DO\n\n```typescript\nimport merge from 'lodash/merge.js'\n\nexport const upper = (values: readonly string[]) => {\n  return values.map((v) => v.toUpperCase())\n}\n\nexport const toIdMap = (items: readonly { id: string; value: number }[]) => {\n  return items.reduce<Record<string, number>>((acc, item) => {\n    return merge(acc, {\n      [item.id]: item.value,\n    })\n  }, {})\n}\n```\n\n## DO NOT\n\n```typescript\nexport const upper = (values: string[]) => {\n  const out: string[] = []\n  values.forEach((v) => {\n    out.push(v.toUpperCase())\n  })\n  return out\n}\n\nexport const toIdMap = (items: { id: string; value: number }[]) => {\n  const out: any = {}\n  for (const item of items) {\n    out[item.id] = item.value\n  }\n  return out\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "reduce-with-performance-contained-mutation",
+    "name": "Performance Exception: Contained Mutation Inside reduce()",
+    "description": "Mutation is allowed only when you own the accumulator inside reduce for performance. Nowhere else.",
+    "content": "## DO\n\n```typescript\nimport merge from 'lodash/merge.js'\n\nexport const toMergedIndex = (items: readonly { id: string; payload: object }[]) => {\n  return items.reduce<Record<string, object>>((acc, item) => {\n    // Contained mutation: acc is owned by this reduce\n    merge(acc, { [item.id]: item.payload })\n    return acc\n  }, {})\n}\n\nexport const collect = (values: readonly string[]) => {\n  return values.reduce<string[]>((acc, v) => {\n    // concat is fast and explicit\n    return acc.concat([v])\n  }, [])\n}\n```\n\n## DO NOT\n\n```typescript\nexport const toMergedIndex = (items: readonly { id: string; payload: object }[]) => {\n  return items.reduce<Record<string, object>>((acc, item) => {\n    // spread in hot paths is slow\n    return {\n      ...acc,\n      [item.id]: item.payload,\n    }\n  }, {})\n}\n\nexport const collect = (values: readonly string[]) => {\n  return values.reduce<string[]>((acc, v) => {\n    // this is slow and noisy\n    return [...acc, v]\n  }, [])\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "no-classes-use-factory-functions",
+    "name": "No Classes: Use Factory Functions",
+    "description": "Classes invite `this` and hidden mutation. Use closure factories that return plain objects of functions.",
+    "content": "## DO\n\n```typescript\nexport type Client = Readonly<{\n  request: (args: { path: string }) => Promise<unknown>\n}>\n\nexport type ThingService = Readonly<{\n  getThing: (args: { thingId: string }) => Promise<unknown>\n}>\n\nexport const createThingService = (context: Readonly<{ client: Client }>): ThingService => {\n  const getThing = async (args: { thingId: string }) => {\n    return context.client.request({ path: `/v1/things/${args.thingId}` })\n  }\n\n  return {\n    getThing,\n  }\n}\n```\n\n## DO NOT\n\n```typescript\n// This is object-oriented nonsense\n\nexport class ThingService {\n  private client: any\n\n  constructor(client: any) {\n    this.client = client\n  }\n\n  async getThing(thingId: string) {\n    return this.client.request({ path: `/v1/things/${thingId}` })\n  }\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "no-function-keyword-use-arrow-functions",
+    "name": "No function keyword: Use Arrow Functions",
+    "description": "Use arrow functions so `this` never sneaks in. Keep behavior explicit.",
+    "content": "## DO\n\n```typescript\nexport const isAdult = (age: number) => {\n  return age >= 18\n}\n```\n\n## DO NOT\n\n```typescript\nexport function isAdult(age: number) {\n  return age >= 18\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "types-and-enums-are-not-optional",
+    "name": "Types + Enums Are Not Optional",
+    "description": "Use `type` (not `interface`) and real `enum`s (not string unions). TitleCase for types/enums, camelCase for runtime.",
+    "content": "## DO\n\n```typescript\nexport enum PaymentStatus {\n  Pending = 'pending',\n  Paid = 'paid',\n  Failed = 'failed',\n}\n\nexport type Payment = Readonly<{\n  id: string\n  status: PaymentStatus\n  amountCents: number\n}>\n\nexport const markPaid = (payment: Payment): Payment => {\n  return {\n    ...payment,\n    status: PaymentStatus.Paid,\n  }\n}\n```\n\n## DO NOT\n\n```typescript\n// string unions rot into magic strings\n// interfaces invite mutation and merging weirdness\n\nexport type PaymentStatus = 'pending' | 'paid' | 'failed'\n\nexport interface Payment {\n  id: string\n  status: PaymentStatus\n  amountCents: number\n}\n\nexport const markPaid = (payment: Payment) => {\n  payment.status = 'paid'\n  return payment\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "no-magic-strings-or-numbers",
+    "name": "No Magic Strings or Numbers",
+    "description": "Do not scatter literals throughout code. Pull them into named consts at the top.",
+    "content": "## DO\n\n```typescript\nconst maxRetries = 5\nconst defaultTimeoutMs = 10_000\n\nexport const fetchWithRetry = async (deps: { fetcher: () => Promise<unknown> }) => {\n  const attempts = Array.from({ length: maxRetries })\n\n  return attempts.reduce<Promise<unknown>>(async (accP, _, index) => {\n    try {\n      return await deps.fetcher()\n    } catch (error) {\n      const _ = await accP\n      if (index === maxRetries - 1) {\n        throw error\n      }\n      return Promise.reject(error)\n    }\n  }, Promise.resolve(undefined))\n}\n```\n\n## DO NOT\n\n```typescript\nexport const fetchWithRetry = async (deps: { fetcher: () => Promise<unknown> }) => {\n  // what is 5? why 10000? nobody knows\n  for (let i = 0; i < 5; i++) {\n    try {\n      return await deps.fetcher()\n    } catch (error) {\n      await new Promise((r) => setTimeout(r, 10000))\n    }\n  }\n  throw new Error('failed')\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "idempotent-by-default",
+    "name": "Idempotent By Default",
+    "description": "Prefer idempotent operations so retries are safe and bugs don’t multiply.",
+    "content": "## DO\n\n```typescript\nexport type UpsertArgs = Readonly<{\n  idempotencyKey: string\n  userId: string\n  amountCents: number\n}>\n\nexport const createOrReturnExisting = async (deps: {\n  store: { getByKey: (key: string) => Promise<unknown | undefined>; put: (key: string, value: unknown) => Promise<void> }\n}, args: UpsertArgs) => {\n  const existing = await deps.store.getByKey(args.idempotencyKey)\n  if (existing) {\n    return existing\n  }\n\n  const created = {\n    id: `evt_${args.idempotencyKey}`,\n    userId: args.userId,\n    amountCents: args.amountCents,\n  }\n\n  await deps.store.put(args.idempotencyKey, created)\n  return created\n}\n```\n\n## DO NOT\n\n```typescript\n// non-idempotent: retries create duplicates and chaos\n\nexport const createEvent = async (deps: { store: { put: (value: unknown) => Promise<void> } }, args: any) => {\n  const created = { id: Math.random().toString(), ...args }\n  await deps.store.put(created)\n  return created\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "function-arguments-use-object",
+    "name": "Function Args: Use An Object (Extensibility)",
+    "description": "Prefer a single object argument so functions are extendable without breaking call sites.",
+    "content": "## DO\n\n```typescript\nexport const buildUrl = (args: Readonly<{ baseUrl: string; path: string; query?: Readonly<Record<string, string>> }>) => {\n  const query = args.query\n    ? `?${Object.entries(args.query)\n        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)\n        .join('&')}`\n    : ''\n\n  return `${args.baseUrl}${args.path}${query}`\n}\n```\n\n## DO NOT\n\n```typescript\n// positional arguments are annoying and brittle\n\nexport const buildUrl = (baseUrl: string, path: string, query?: Record<string, string>) => {\n  const queryString = query\n    ? `?${Object.entries(query)\n        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)\n        .join('&')}`\n    : ''\n\n  return `${baseUrl}${path}${queryString}`\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "unit-test-folder-mirror-structure",
+    "name": "Unit Tests: Mirror Folder Structure",
+    "description": "Keep `test/` as a mirror of `src/`. Test file names should match the source file name.",
+    "content": "## DO\n\n```text\nsrc/\n  domain/\n    libs/\n      math.ts\n\ntest/\n  domain/\n    libs/\n      math.test.ts\n```\n\n## DO NOT\n\n```text\n// random folders = nobody can find anything\n\ntest/\n  misc/\n    mathStuff.test.ts\n```",
+    "tags": []
+  },
+  {
+    "id": "unit-test-describe-naming-standard",
+    "name": "Unit Tests: describe() Naming Standard",
+    "description": "First describe is the source path. Next describes use `#functionName()` so failures tell you exactly what broke.",
+    "content": "## DO\n\n```typescript\nimport { describe, it } from 'mocha'\nimport { assert } from 'chai'\nimport { add } from '../../../src/domain/libs/math.js'\n\ndescribe('/src/domain/libs/math.ts', () => {\n  describe('#add()', () => {\n    it('should return 4 when given 2 and 2', () => {\n      const input = { a: 2, b: 2 }\n      const actual = add(input)\n      const expected = 4\n      assert.equal(actual, expected)\n    })\n  })\n})\n```\n\n## DO NOT\n\n```typescript\ndescribe('math tests', () => {\n  it('works', () => {\n    assert.equal(add({ a: 2, b: 2 }), 4)\n  })\n})\n```",
+    "tags": []
+  },
+  {
+    "id": "unit-test-case-structure-input-actual-expected",
+    "name": "Unit Tests: input / actual / expected Structure",
+    "description": "Each test should clearly show input, actual, expected. One test = one intent.",
+    "content": "## DO\n\n```typescript\nimport { describe, it } from 'mocha'\nimport { assert } from 'chai'\nimport { toUpper } from '../../../src/domain/libs/text.js'\n\ndescribe('/src/domain/libs/text.ts', () => {\n  describe('#toUpper()', () => {\n    it('should uppercase a lowercase string', () => {\n      const input = { value: 'abc' }\n      const actual = toUpper(input)\n      const expected = 'ABC'\n      assert.equal(actual, expected)\n    })\n  })\n})\n```\n\n## DO NOT\n\n```typescript\nit('should uppercase', () => {\n  // unreadable and annoying to debug\n  assert.equal(toUpper({ value: 'abc' }), 'ABC')\n})\n```",
+    "tags": []
+  },
+  {
+    "id": "unit-test-stubs-simple-objects",
+    "name": "Unit Tests: Stubs Are Simple Objects",
+    "description": "Do not wrap giant SDKs. Build minimal objects and stub only what you need.",
+    "content": "## DO\n\n```typescript\nimport { describe, it } from 'mocha'\nimport { assert } from 'chai'\nimport sinon from 'sinon'\n\nexport const doThing = async (deps: { client: { get: (id: string) => Promise<{ id: string }> } }, id: string) => {\n  const result = await deps.client.get(id)\n  return result.id\n}\n\ndescribe('/src/domain/libs/doThing.ts', () => {\n  describe('#doThing()', () => {\n    it('should return the id from client.get()', async () => {\n      const input = {\n        id: 'x-1',\n        deps: {\n          client: {\n            get: sinon.stub().resolves({ id: 'x-1' }),\n          },\n        },\n      }\n\n      const actual = await doThing(input.deps, input.id)\n      const expected = 'x-1'\n\n      assert.equal(actual, expected)\n      assert.equal(input.deps.client.get.callCount, 1)\n    })\n  })\n})\n```\n\n## DO NOT\n\n```typescript\n// mocking entire vendor SDK objects is a swamp\n\nconst sdk = new (require('giant-sdk'))()\nsinon.stub(sdk, 'get')\n```",
+    "tags": []
+  },
+  {
+    "id": "async-reduce-pattern",
+    "name": "Async reduce Pattern (Sequential)",
+    "description": "When order matters, use an async reduce with a Promise accumulator. Do not write a while loop.",
+    "content": "## DO\n\n```typescript\nexport const sequential = async <T, R>(items: readonly T[], fn: (item: T) => Promise<R>) => {\n  return items.reduce<Promise<ReadonlyArray<R>>>(async (accP, item) => {\n    const acc = await accP\n    const next = await fn(item)\n    return acc.concat([next])\n  }, Promise.resolve([]))\n}\n```\n\n## DO NOT\n\n```typescript\nexport const sequential = async (items: any[], fn: any) => {\n  const out: any[] = []\n\n  // imperative garbage\n  for (let i = 0; i < items.length; i++) {\n    out.push(await fn(items[i]))\n  }\n\n  return out\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "async-map-use-async-library",
+    "name": "Async map/filter/reduce: Use A Modern Async Library",
+    "description": "If you need concurrent async transforms, use a dedicated async helper instead of ad-hoc Promise spaghetti.",
+    "content": "## DO\n\n```typescript\n// Use a modern async utility library that provides asyncMap/asyncFilter/asyncReduce\n// Keep concurrency explicit and consistent\n\nexport const fetchAll = async (deps: {\n  asyncMap: <T, R>(items: readonly T[], fn: (item: T) => Promise<R>, options?: { concurrency?: number }) => Promise<ReadonlyArray<R>>\n  client: { fetch: (id: string) => Promise<unknown> }\n}) => {\n  const ids = ['a', 'b', 'c'] as const\n\n  return deps.asyncMap(\n    ids,\n    async (id) => {\n      const result = await deps.client.fetch(id)\n      return result\n    },\n    { concurrency: 10 }\n  )\n}\n```\n\n## DO NOT\n\n```typescript\n// random Promise.all occurs ALL at once in parrallel. VERY bad.\n\nexport const fetchAll = async (deps: any) => {\n  const ids = ['a', 'b', 'c']\n  const results = await Promise.all(ids.map((id) => deps.client.fetch(id)))\n  return Promise.all(results.map(async (r) => r))\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "factory-functions-closure-context-only",
+    "name": "Factory Functions: Closure Context Only",
+    "description": "Factories must close over context and return a plain object of functions. No classes, no global state, no mutation.",
+    "content": "## DO\n\n```typescript\nexport type Logger = Readonly<{ info: (message: string, data?: object) => void }>\nexport type Client = Readonly<{ request: (args: { path: string }) => Promise<unknown> }>\n\nexport type Service = Readonly<{\n  getThing: (args: Readonly<{ thingId: string }>) => Promise<unknown>\n}>\n\nexport const createService = (context: Readonly<{ log: Logger; client: Client }>): Service => {\n  const getThing = async (args: Readonly<{ thingId: string }>) => {\n    context.log.info('getThing', { thingId: args.thingId })\n    const response = await context.client.request({ path: `/v1/things/${args.thingId}` })\n    return response\n  }\n\n  return {\n    getThing,\n  }\n}\n```\n\n## DO NOT\n\n```typescript\n// this is stateful, hidden, and annoying\n\nlet globalClient: any\n\nexport const init = (client: any) => {\n  globalClient = client\n}\n\nexport const getThing = async (thingId: string) => {\n  return globalClient.request({ path: `/v1/things/${thingId}` })\n}\n```",
+    "tags": []
+  },
+  {
+    "id": "async-no-try-catch-promise-errors-and-resolve-then",
+    "name": "Async: No try/catch on Promise Flows; Use .catch / Promise.resolve().then",
+    "description": "Do not wrap Promise work in try/catch—that is the same mental model as .then/.catch. Prefer plain await and explicit .catch on the promise, or Promise.resolve().then when sync code before await must always surface as rejection.",
+    "content": "## DO\n\n```typescript\n// Errors from the async boundary: handle on the promise, not a giant try/catch around await\n\nexport const loadUser = (deps: { client: { get: (id: string) => Promise<{ id: string }> } }, userId: string) => {\n  return deps.client.get(userId).catch((error) => {\n    // map or rethrow — but the failure mode stays on the promise chain\n    throw error\n  })\n}\n\n// When the function must always return a Promise and sync work above the first await can throw,\n// wrap so rejection is consistently async (not a sync throw escaping the contract)\n\nexport const safeLoad = (deps: { validate: () => void; client: { get: (id: string) => Promise<unknown> } }, userId: string) => {\n  return Promise.resolve().then(async () => {\n    deps.validate()\n    const result = await deps.client.get(userId)\n    return result\n  })\n}\n```\n\n## DO NOT\n\n```typescript\n// try/catch around await is just pretending .then/.catch with extra noise — default to this and you get muddy control flow\n\nexport const loadUser = async (deps: any, userId: string) => {\n  try {\n    return await deps.client.get(userId)\n  } catch (e) {\n    console.info(e)\n    throw e\n  }\n}\n\n// callback hell for no reason — still avoid endless .then chains; await is fine, just skip try/catch unless truly rare\n```",
+    "tags": []
+  },
+  {
+    "id": "mocha-no-before-after-hooks",
+    "name": "Mocha: Never before() / after() (Shared State Hooks)",
+    "description": "Never use before(), after(), or hook-driven shared mutable test state. That is the #1 sign the tests are wrong. Only in vanishingly rare mocking cases—and almost never.",
+    "content": "## DO\n\n```typescript\nimport { describe, it } from 'mocha'\nimport { assert } from 'chai'\n\ndescribe('/src/domain/libs/math.ts', () => {\n  describe('#add()', () => {\n    it('should return 4 when given 2 and 2', () => {\n      const input = { a: 2, b: 2 }\n      const actual = input.a + input.b\n      const expected = 4\n      assert.equal(actual, expected)\n    })\n  })\n})\n```\n\n## DO NOT\n\n```typescript\n// This is the classic wrong move: hidden state, order-dependent tests, before/after soup\n\nlet shared: any\n\ndescribe('math', () => {\n  before(() => {\n    shared = { a: 2, b: 2 }\n  })\n\n  after(() => {\n    shared = undefined\n  })\n\n  it('adds', () => {\n    assert.equal(shared.a + shared.b, 4)\n  })\n})\n```",
+    "tags": []
+  }
+]

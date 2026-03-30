@@ -1,0 +1,7 @@
+{
+  "name": "master-coder-ai",
+  "description": "A set of knowledge and training tools for AI for making an AI system develop code like a master developer.",
+  "sdkName": ".",
+  "backends": ["."],
+  "frontends": []
+}
